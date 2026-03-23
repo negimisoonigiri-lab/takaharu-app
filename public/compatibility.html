@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>相性診断</title>
+  <style>
+    body{
+      margin:0;
+      font-family:sans-serif;
+      background:#f7f7f7;
+      color:#111;
+    }
+
+    .wrap{
+      max-width:980px;
+      margin:0 auto;
+      padding:40px 20px 80px;
+    }
+
+    h1{
+      text-align:center;
+      font-size:28px;
+      margin-bottom:28px;
+    }
+
+    .top-actions{
+      display:flex;
+      justify-content:center;
+      gap:12px;
+      flex-wrap:wrap;
+      margin-bottom:28px;
+    }
+
+    .btn{
+      display:inline-block;
+      padding:10px 16px;
+      border-radius:12px;
+      background:#111;
+      color:#fff;
+      text-decoration:none;
+      border:none;
+      cursor:pointer;
+      font-size:14px;
+    }
+
+    .btn.sub{
+      background:#888;
+    }
+
+    .card{
+      border:1px solid #e7e7e7;
+      border-radius:16px;
+      padding:18px;
+      background:#fff;
+      box-shadow:0 4px 12px rgba(0,0,0,0.04);
+      margin-bottom:24px;
+    }
+
+    .label{
+      font-size:13px;
+      color:#666;
+      margin-bottom:8px;
+    }
+
+    .code{
+      font-size:24px;
+      font-weight:700;
+      margin-bottom:6px;
+    }
+
+    .type{
+      font-size:16px;
+      margin-bottom:8px;
+    }
+
+    .meta{
+      font-size:13px;
+      color:#666;
+    }
+
+    .section{
+      border:1px solid #e7e7e7;
+      border-radius:16px;
+      padding:18px;
+      background:#fff;
+      box-shadow:0 4px 12px rgba(0,0,0,0.04);
+      margin-bottom:24px;
+    }
+
+    .section h2{
+      font-size:20px;
+      margin:0 0 16px;
+    }
+
+    .partner-form{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:20px;
+    }
+
+    .column{
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    .field label{
+      display:block;
+      font-size:13px;
+      color:#666;
+      margin-bottom:6px;
+    }
+
+    .field select{
+      width:100%;
+      padding:12px;
+      border-radius:12px;
+      border:1px solid #ccc;
+      font-size:14px;
+      background:#fff;
+    }
+
+    .actions{
+      margin-top:18px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+
+    .result{
+      border:1px solid #e7e7e7;
+      border-radius:16px;
+      padding:22px;
+      background:#fff;
+      box-shadow:0 4px 12px rgba(0,0,0,0.04);
+      margin-top:20px;
+    }
+
+    .score{
+      font-size:40px;
+      font-weight:700;
+      margin-bottom:10px;
+    }
+
+    .headline{
+      font-size:20px;
+      margin-bottom:14px;
+      font-weight:700;
+    }
+
+    .desc{
+      line-height:1.9;
+      white-space:pre-wrap;
+    }
+
+    .empty{
+      text-align:center;
+      color:#666;
+      padding:50px 20px;
+      border:1px solid #eee;
+      border-radius:16px;
+      background:#fff;
+    }
+
+    .hidden{
+      display:none;
+    }
+
+    @media (max-width: 768px){
+      .partner-form{
+        grid-template-columns:1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>相性診断</h1>
+
+    <div class="top-actions">
+      <a href="/history.html" class="btn">過去の結果へ戻る</a>
+      <a href="/" class="btn sub">トップへ戻る</a>
+    </div>
+
+    <div id="app"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "takaharu_results";
+
+    function getResults() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function getQueryParam(name) {
+      const params = new URLSearchParams(location.search);
+      return params.get(name);
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const h = String(d.getHours()).padStart(2, "0");
+      const min = String(d.getMinutes()).padStart(2, "0");
+      return y + "/" + m + "/" + day + " " + h + ":" + min;
+    }
+
+    function calcCompatibility(baseCode, partnerCode) {
+      let score = 50;
+
+      if (baseCode[0] === partnerCode[0]) score += 20;
+      else score += 8;
+
+      if (baseCode[1] === partnerCode[1]) score += 12;
+      else score += 6;
+
+      if (baseCode[2] === partnerCode[2]) score += 12;
+      else score += 6;
+
+      if (baseCode[3] === partnerCode[3]) score += 8;
+      else score += 4;
+
+      if (baseCode[4] === partnerCode[4]) score += 8;
+      else score += 4;
+
+      if (score > 100) score = 100;
+      if (score < 0) score = 0;
+
+      let headline = "";
+      let desc = "";
+
+      if (score >= 85) {
+        headline = "かなり噛み合いやすい相性";
+        desc = "土台の感覚が近く、自然に理解しやすい組み合わせや。\n無理なく関係を作りやすい。";
+      } else if (score >= 70) {
+        headline = "安定しやすい相性";
+        desc = "共通点が多く、組みやすい相性や。\n似ているぶん、役割の被りだけ少し意識すると強い。";
+      } else if (score >= 55) {
+        headline = "伸びしろのある相性";
+        desc = "近い部分と違う部分が半々くらいの組み合わせや。\n噛み合えば強いし、ズレると違和感も出やすい。";
+      } else {
+        headline = "違いが出やすい相性";
+        desc = "感覚差が出やすい組み合わせや。\nただ、その差が補完に変わると逆に強みになる。";
+      }
+
+      return { score, headline, desc };
+    }
+
+    function buildPartnerCode() {
+      const center = document.getElementById("partner-center").value;
+      const base = document.getElementById("partner-base").value;
+      const self = document.getElementById("partner-self").value;
+      const emotion = document.getElementById("partner-emotion").value;
+      const action = document.getElementById("partner-action").value;
+      return center + base + self + emotion + action;
+    }
+
+    function updateCompatibility() {
+      const results = getResults();
+      const baseId = getQueryParam("baseId");
+      const base = results.find(item => item.id === baseId) || results[0];
+      if (!base) return;
+
+      const partnerCode = buildPartnerCode();
+      const compat = calcCompatibility(base.code, partnerCode);
+
+      const resultArea = document.getElementById("result-area");
+      resultArea.classList.remove("hidden");
+
+      document.getElementById("compat-result").innerHTML = `
+        <div class="label">相手の5コード</div>
+        <div class="code">${escapeHtml(partnerCode.split("").join(" / "))}</div>
+        <div class="score">${compat.score}点</div>
+        <div class="headline">${escapeHtml(compat.headline)}</div>
+        <div class="desc">${escapeHtml(compat.desc)}</div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const results = getResults();
+      const baseId = getQueryParam("baseId");
+
+      if (!results.length) {
+        app.innerHTML = '<div class="empty">保存された結果がないから、先に診断結果を保存してや</div>';
+        return;
+      }
+
+      const base = results.find(item => item.id === baseId) || results[0];
+
+      if (!base) {
+        app.innerHTML = '<div class="empty">基準になる結果が見つからんかった</div>';
+        return;
+      }
+
+      app.innerHTML = `
+        <div class="card">
+          <div class="label">自分の結果</div>
+          <div class="code">${escapeHtml((base.code || "").split("").join(" / "))}</div>
+          <div class="type">${escapeHtml(base.typeName || "")}</div>
+          <div class="meta">保存日時：${escapeHtml(formatDate(base.createdAt))}</div>
+        </div>
+
+        <div class="section">
+          <h2>相手の5コードを選ぶ</h2>
+
+          <div class="partner-form">
+            <div class="column">
+              <div class="field">
+                <label for="partner-center">中心</label>
+                <select id="partner-center">
+                  <option value="都">都</option>
+                  <option value="町">町</option>
+                  <option value="里">里</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="partner-base">基調</label>
+                <select id="partner-base">
+                  <option value="都">都</option>
+                  <option value="町">町</option>
+                  <option value="里">里</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="partner-self">自己</label>
+                <select id="partner-self">
+                  <option value="都">都</option>
+                  <option value="町">町</option>
+                  <option value="里">里</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="column">
+              <div class="field">
+                <label for="partner-emotion">感情</label>
+                <select id="partner-emotion">
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="partner-action">行動</label>
+                <select id="partner-action">
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn" onclick="updateCompatibility()">相性を見る</button>
+          </div>
+
+          <div id="result-area" class="hidden">
+            <div class="result" id="compat-result"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>

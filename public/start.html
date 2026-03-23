@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>診断</title>
+<style>
+body{
+  font-family:sans-serif;
+  text-align:center;
+  padding:40px;
+}
+.question{
+  font-size:20px;
+  margin-bottom:30px;
+}
+.option{
+  display:block;
+  margin:10px auto;
+  padding:12px;
+  width:260px;
+  border-radius:8px;
+  border:1px solid #ccc;
+  cursor:pointer;
+}
+.back{
+  margin-top:30px;
+  font-size:14px;
+  cursor:pointer;
+  color:#555;
+}
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+let current = 0;
+let answers = [];
+
+// サーバーからquestions取得
+fetch("/questions")
+  .then(res => res.json())
+  .then(data => {
+    window.questions = data;
+    render();
+  });
+
+function render(){
+  const q = questions[current];
+
+  document.getElementById("app").innerHTML = `
+    <div class="question">${q.question}</div>
+    ${q.options.map((opt,i)=>`
+      <div class="option" onclick="select(${i})">${opt}</div>
+    `).join("")}
+    ${current > 0 ? `<div class="back" onclick="back()">← もどる</div>` : ""}
+  `;
+}
+
+function select(i){
+  answers[current] = i;
+  current++;
+
+  if(current >= questions.length){
+    // 結果へ（answersを渡す）
+    const params = new URLSearchParams();
+    params.set("answers", JSON.stringify(answers));
+    window.location.href = "/result.html?" + params.toString();
+    return;
+  }
+
+  render();
+}
+
+function back(){
+  current--;
+  render();
+}
+</script>

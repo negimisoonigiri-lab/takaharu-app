@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>テストページ</title>
+</head>
+<body>
+
+<h1>テストページ（結果直飛び）</h1>
+
+<button onclick="goTest(0)">都（全部0）</button>
+<button onclick="goTest(2)">町（全部2）</button>
+<button onclick="goTest(4)">里（全部4）</button>
+
+<br><br>
+
+<button onclick="randomTest()">ランダム</button>
+
+<script>
+function goTest(val){
+  const ans = Array(50).fill(val).join(",");
+  location.href = "/result?ans=" + encodeURIComponent(ans);
+}
+
+function randomTest(){
+  const ans = Array.from({length:50}, () => Math.floor(Math.random()*5)).join(",");
+  location.href = "/result?ans=" + encodeURIComponent(ans);
+}
+</script>
+
+</body>
+</html>

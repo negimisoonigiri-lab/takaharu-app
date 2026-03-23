@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>過去の結果</title>
+  <style>
+    body{
+      margin:0;
+      font-family:sans-serif;
+      background:#fff;
+      color:#111;
+    }
+
+    .wrap{
+      max-width:900px;
+      margin:0 auto;
+      padding:40px 20px 80px;
+    }
+
+    h1{
+      text-align:center;
+      font-size:28px;
+      margin-bottom:28px;
+    }
+
+    .top-actions{
+      display:flex;
+      justify-content:center;
+      gap:12px;
+      flex-wrap:wrap;
+      margin-bottom:28px;
+    }
+
+    .btn{
+      display:inline-block;
+      padding:10px 16px;
+      border-radius:12px;
+      background:#111;
+      color:#fff;
+      text-decoration:none;
+      border:none;
+      cursor:pointer;
+      font-size:14px;
+    }
+
+    .btn.sub{
+      background:#666;
+    }
+
+    .empty{
+      text-align:center;
+      color:#666;
+      padding:50px 20px;
+      border:1px solid #eee;
+      border-radius:16px;
+    }
+
+    .list{
+      display:grid;
+      gap:16px;
+    }
+
+    .card{
+      border:1px solid #e7e7e7;
+      border-radius:16px;
+      padding:18px;
+      background:#fff;
+      box-shadow:0 4px 12px rgba(0,0,0,0.04);
+    }
+
+    .code{
+      font-size:24px;
+      font-weight:700;
+      margin-bottom:8px;
+    }
+
+    .type{
+      font-size:16px;
+      margin-bottom:8px;
+    }
+
+    .meta{
+      font-size:13px;
+      color:#666;
+      margin-bottom:14px;
+    }
+
+    .summary{
+      line-height:1.8;
+      white-space:pre-wrap;
+      margin-bottom:16px;
+    }
+
+    .actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+
+    .actions button,
+    .actions a{
+      padding:10px 14px;
+      border:none;
+      border-radius:10px;
+      cursor:pointer;
+      text-decoration:none;
+      font-size:13px;
+      background:#111;
+      color:#fff;
+    }
+
+    .actions .sub{
+      background:#666;
+    }
+
+    .actions .danger{
+      background:#b42318;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>過去の結果</h1>
+
+    <div class="top-actions">
+      <a href="/" class="btn">トップへ戻る</a>
+      <button class="btn sub" onclick="clearAllResults()">全部削除</button>
+    </div>
+
+    <div id="app"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "takaharu_results";
+
+    function getResults() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }
+
+    function setResults(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const h = String(d.getHours()).padStart(2, "0");
+      const min = String(d.getMinutes()).padStart(2, "0");
+      return y + "/" + m + "/" + day + " " + h + ":" + min;
+    }
+
+    function deleteResult(id) {
+      const list = getResults().filter(item => item.id !== id);
+      setResults(list);
+      render();
+    }
+
+    function clearAllResults() {
+      if (!confirm("保存した結果を全部消す？")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const list = getResults();
+
+      if (!list.length) {
+        app.innerHTML = '<div class="empty">まだ保存された結果はない</div>';
+        return;
+      }
+
+      app.innerHTML = `
+        <div class="list">
+          ${list.map(item => `
+            <div class="card">
+              <div class="code">${escapeHtml(item.code || "")}</div>
+              <div class="type">${escapeHtml(item.typeName || "")}</div>
+              <div class="meta">
+                明確度：${escapeHtml(String(item.clarity ?? ""))}% ／ 保存日時：${escapeHtml(formatDate(item.createdAt))}
+              </div>
+              <div class="summary">${escapeHtml(item.summary || "")}</div>
+              <div class="actions">
+                <a href="/compatibility.html?baseId=${encodeURIComponent(item.id)}">相性を見る</a>
+                <button class="sub" onclick="copyCode('${String(item.code).replaceAll("'", "\\'")}')">コードをコピー</button>
+                <button class="danger" onclick="deleteResult('${String(item.id).replaceAll("'", "\\'")}')">削除</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    async function copyCode(code) {
+      try {
+        await navigator.clipboard.writeText(code);
+        alert("コードをコピーしたで");
+      } catch {
+        alert("コピーできんかった");
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

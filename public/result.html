@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>診断結果</title>
+<style>
+body{
+  font-family:sans-serif;
+  background:#f5f6f8;
+  margin:0;
+  padding:20px;
+}
+.container{
+  max-width:720px;
+  margin:0 auto;
+}
+.card{
+  background:#fff;
+  border-radius:12px;
+  padding:20px;
+  margin-bottom:16px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.08);
+}
+.title{
+  font-size:22px;
+  font-weight:bold;
+  margin-bottom:6px;
+}
+.code{
+  font-size:18px;
+  color:#666;
+}
+.percent{
+  margin-top:8px;
+  font-size:14px;
+  color:#888;
+}
+.section-title{
+  font-size:16px;
+  font-weight:bold;
+  margin-bottom:8px;
+}
+.text{
+  line-height:1.6;
+}
+.list{
+  padding-left:16px;
+}
+.list li{
+  margin-bottom:6px;
+}
+.button{
+  display:block;
+  width:100%;
+  padding:12px;
+  border:none;
+  border-radius:8px;
+  margin-top:10px;
+  font-size:14px;
+  cursor:pointer;
+}
+.primary{
+  background:#2563eb;
+  color:#fff;
+}
+.secondary{
+  background:#e5e7eb;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- 上部サマリー -->
+<div class="card">
+  <div class="title">あなたの診断結果</div>
+  <div class="code">都／都／都／男／男</div>
+  <div class="percent">都88%　町8%　里4%</div>
+</div>
+
+<!-- 要点 -->
+<div class="card">
+  <div class="section-title">要点</div>
+  <div class="text">
+    見えた瞬間に動いた方が力が出るタイプです。<br>
+    整えるより、そのまま前に出たときに流れを作れます。
+  </div>
+</div>
+
+<!-- 性格分析 -->
+<div class="card">
+  <div class="section-title">性格分析</div>
+  <div class="text">
+    動きながら整っていくことで力を発揮します。<br>
+    遠回しよりも、自分の感覚で一気に進む方が結果につながります。<br>
+    一人の時間では判断がクリアになります。<br>
+    感情は外に出すことで安定します。
+  </div>
+</div>
+
+<!-- 強み -->
+<div class="card">
+  <div class="section-title">強み</div>
+  <ul class="list">
+    <li>判断と行動が速い</li>
+    <li>流れを先に作れる</li>
+  </ul>
+</div>
+
+<!-- 成長ポイント -->
+<div class="card">
+  <div class="section-title">成長ポイント</div>
+  <div class="text">
+    一度止まると本来の勢いが落ちやすい
+  </div>
+</div>
+
+<!-- アクション -->
+<div class="card">
+  <div class="section-title">アクションプラン</div>
+  <ul class="list">
+    <li>動きながら整える</li>
+    <li>止めるより一度出して流す</li>
+  </ul>
+</div>
+
+<!-- ボタン -->
+<div class="card">
+  <button class="button primary">もう一度診断する</button>
+  <button class="button secondary">詳細を見る</button>
+</div>
+
+</div>
+
+</body>
+</html>
