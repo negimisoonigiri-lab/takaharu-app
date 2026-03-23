@@ -1,7 +1,7 @@
 const express = require("express");
 const path = require("path");
 const questions = require("./questions");
-const { resultDictionary } = require("./dictionary");
+const { buildResult } = require("./resultText");
 
 const app = express();
 const PORT = 3000;
@@ -9,14 +9,6 @@ const PORT = 3000;
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static("public"));
 app.use(express.static(path.join(__dirname, "public")));
-
-const LAYER_LABEL = {
-  center: "中心",
-  base: "基調",
-  self: "自己",
-  emotion: "感情",
-  action: "行動",
-};
 
 const TYPE_ALIAS = {
   都: "始動型",
@@ -398,10 +390,9 @@ app.get("/q/:id", (req, res) => {
   const backLink =
     id > 1 ? `/q/${id - 1}?ans=${encodeURIComponent(ansToStr(ansArr))}` : `/`;
 
-  const header = `<div class="bar">
-      <div class="progress">Q${id} <span class="tag">${answeredCount}/${total}</span></div>
-      <div class="muted">${escapeHtml(LAYER_LABEL[q.layer] || "")}</div>
-    </div>`;
+ const header = `<div class="bar">
+    <div class="progress">Q${id} <span class="tag">${answeredCount}/${total}</span></div>
+  </div>`;
 
   const optionsHtml = q.options
     .map((opt, idx) => {
@@ -475,110 +466,78 @@ app.get("/result", (req, res) => {
         r.clarity.action.ratio) / 5) * 100
     );
 
-    const dict = resultDictionary[r.code5] || {
-      type: defaultTypeName,
-      oneLine: "現在このタイプの説明は準備中やで",
-      codeDescription: "このコードの詳細説明はこれから追加されます。",
-      summary: "今は辞書を整備中です。",
-      behaviors: ["準備中"],
-      strengths: ["準備中"],
-      weaknesses: ["準備中"],
-      drift: "準備中",
-      loveHint: "準備中",
-      workHint: "準備中",
-      friendshipHint: "準備中",
-      conclusion: "準備中"
-    };
+const dict = buildResult(r.code5, r.clarity);
+const strengths = Array.isArray(dict.strengths) ? dict.strengths : [];
+const cautions = Array.isArray(dict.cautions) ? dict.cautions : [];
 
     const typeName = dict.type || defaultTypeName;
 
-    const body = `
-      <div class="result-shell">
+  const body = `
+  <div class="result-shell">
 
-        <div class="result-hero">
-          <div class="result-hero-sub">あなたの診断結果</div>
-          <div class="result-hero-code">${escapeHtml(codeFormatted)}</div>
-          <div class="result-hero-meta">${escapeHtml(typeName)}・明確度 ${clarityPercent}%</div>
+    <div class="result-hero">
+      <div class="result-hero-sub">診断結果</div>
+      <div class="result-hero-code">${escapeHtml(codeFormatted)}</div>
+  <div class="result-hero-meta">${escapeHtml(dict.typeName || defaultTypeName)} | 明確度 ${clarityPercent}%</div>
 
-          <div class="result-chip-row" style="justify-content:center;">
-            <span class="result-chip">中心: ${escapeHtml(r.code5[0])}</span>
-            <span class="result-chip">基調: ${escapeHtml(r.code5[1])}</span>
-            <span class="result-chip">自己: ${escapeHtml(r.code5[2])}</span>
-            <span class="result-chip">感情: ${escapeHtml(r.code5[3])}</span>
-            <span class="result-chip">行動: ${escapeHtml(r.code5[4])}</span>
-          </div>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">あなたを一言で</div>
+      <div class="result-card-text">${escapeHtml(dict.oneLine)}</div>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">要点</div>
-          <div class="result-card-text">${escapeHtml(dict.oneLine)}</div>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">総評</div>
+      <div class="result-card-text">${escapeHtml(dict.overview)}</div>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">性格分析</div>
-          <div class="result-card-text">${escapeHtml(dict.summary)}</div>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">強み</div>
+      <ul class="result-list-clean">
+        ${strengths.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
+      </ul>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">5コードの特徴</div>
-          <div class="result-card-text">${escapeHtml(dict.codeDescription)}</div>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">伸びしろ</div>
+      <ul class="result-list-clean">
+        ${cautions.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
+      </ul>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">出やすい言動</div>
-          <ul class="result-list-clean">
-            ${dict.behaviors.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
-          </ul>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">ズレ</div>
+      <div class="result-card-text">${escapeHtml(dict.drift)}</div>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">強み</div>
-          <ul class="result-list-clean">
-            ${dict.strengths.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
-          </ul>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">恋愛の傾向</div>
+      <div class="result-card-text">${escapeHtml(dict.loveHint)}</div>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">成長ポイント</div>
-          <ul class="result-list-clean">
-            ${dict.weaknesses.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
-          </ul>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">仕事での傾向</div>
+      <div class="result-card-text">${escapeHtml(dict.workHint)}</div>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">ズレ</div>
-          <div class="result-card-text">${escapeHtml(dict.drift)}</div>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">友情での傾向</div>
+      <div class="result-card-text">${escapeHtml(dict.friendshipHint)}</div>
+    </div>
 
-        <div class="result-card">
-          <div class="result-card-title">恋愛の傾向</div>
-          <div class="result-card-text">${escapeHtml(dict.loveHint)}</div>
-        </div>
+    <div class="result-card">
+      <div class="result-card-title">最後に</div>
+      <div class="result-card-text">${escapeHtml(dict.conclusion)}</div>
 
-        <div class="result-card">
-          <div class="result-card-title">仕事での傾向</div>
-          <div class="result-card-text">${escapeHtml(dict.workHint)}</div>
-        </div>
-
-        <div class="result-card">
-          <div class="result-card-title">友情での傾向</div>
-          <div class="result-card-text">${escapeHtml(dict.friendshipHint)}</div>
-        </div>
-
-        <div class="result-card">
-          <div class="result-card-title">結論</div>
-          <div class="result-card-text">${escapeHtml(dict.conclusion)}</div>
-
-          <div class="result-btns">
-            <button type="button" class="btn" onclick="saveCurrentResult()">この結果を保存</button>
-            <a class="btn ghost" href="/history.html">過去の結果</a>
-            <a class="btn ghost" href="/">トップへ</a>
-            <a class="btn" href="/q/1?ans=">もう一度やる</a>
-          </div>
-        </div>
-
+      <div class="result-btns">
+        <button type="button" class="btn" onclick="saveCurrentResult()">この結果を保存</button>
+        <a class="btn ghost" href="/history.html">過去の結果</a>
+        <a class="btn ghost" href="/">トップへ</a>
+        <a class="btn" href="/q/1?ans=">もう一度やる</a>
       </div>
-    `;
+    </div>
+
+  </div>
+`;
 
     const extraScript = `
       <script>
@@ -589,7 +548,7 @@ app.get("/result", (req, res) => {
           codeFormatted: ${JSON.stringify(codeFormatted)},
           typeName: ${JSON.stringify(typeName)},
           clarity: ${JSON.stringify(clarityPercent)},
-          summary: ${JSON.stringify(dict.summary)},
+         summary: ${JSON.stringify(dict.overview)},
           createdAt: new Date().toISOString()
         };
 
