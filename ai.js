@@ -5,8 +5,8 @@ const client = new OpenAI({
 });
 
 async function generateResultText(code5, typeName, clarityPercent) {
-const prompt = `
-あなたは「都町里OS診断」の専属分析者です。
+  const prompt = `
+あなたは「都町里診断」の専属分析者です。
 以下の5コードをもとに、診断結果を日本語で作成してください。
 
 【5コードの意味】
@@ -54,7 +54,7 @@ const prompt = `
 9. 仕事での傾向
 10. 友情での傾向
 11. 結論
-`;
+`.trim();
 
   const response = await client.responses.create({
     model: "gpt-5-mini",

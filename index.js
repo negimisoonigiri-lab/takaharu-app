@@ -1,10 +1,13 @@
+require("dotenv").config();
+
 const express = require("express");
 const path = require("path");
 const questions = require("./questions");
 const { buildResult } = require("./resultText");
+const { generateResultText } = require("./ai");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static("public"));
@@ -60,6 +63,7 @@ function clarityOfTri(tri) {
   const second = sorted[1] ?? 0;
   const sum = tri.reduce((a, b) => a + b, 0) || 1;
   const ratio = (top - second) / sum;
+
   if (ratio >= 0.18) return { label: "高", ratio };
   if (ratio >= 0.1) return { label: "中", ratio };
   return { label: "低", ratio };
@@ -113,8 +117,6 @@ function computeResult(ansArr) {
   const emotionMF = triToMF(layerScores.emotion);
   const actionMF = triToMF(layerScores.action);
 
-  const code5 = `${centerChar}${baseChar}${selfChar}${emotionMF}${actionMF}`;
-
   const clarity = {
     center: clarityOfTri(layerScores.center),
     base: clarityOfTri(layerScores.base),
@@ -123,13 +125,16 @@ function computeResult(ansArr) {
     action: clarityOfTri(layerScores.action),
   };
 
-  const avgRatio =
-    (clarity.center.ratio +
-      clarity.base.ratio +
-      clarity.self.ratio +
-      clarity.emotion.ratio +
-      clarity.action.ratio) / 5;
+  const avgRatio = (
+    clarity.center.ratio +
+    clarity.base.ratio +
+    clarity.self.ratio +
+    clarity.emotion.ratio +
+    clarity.action.ratio
+  ) / 5;
 
+  const code5 = `${centerChar}/${baseChar}/${selfChar}/${emotionMF}/${actionMF}`;
+  const clarityPercent = Math.round(avgRatio * 100);
   const overallClarity = avgRatio >= 0.18 ? "高" : avgRatio >= 0.1 ? "中" : "低";
 
   return {
@@ -139,6 +144,7 @@ function computeResult(ansArr) {
     code5,
     overallClarity,
     clarity,
+    clarityPercent,
   };
 }
 
@@ -390,7 +396,7 @@ app.get("/q/:id", (req, res) => {
   const backLink =
     id > 1 ? `/q/${id - 1}?ans=${encodeURIComponent(ansToStr(ansArr))}` : `/`;
 
- const header = `<div class="bar">
+  const header = `<div class="bar">
     <div class="progress">Q${id} <span class="tag">${answeredCount}/${total}</span></div>
   </div>`;
 
@@ -454,40 +460,40 @@ app.get("/result", (req, res) => {
 
     const r = computeResult(ansArr);
 
-    const centerChar = r.code5[0];
-    const codeFormatted = r.code5.split("").join(" / ");
+    const [centerChar, baseChar, selfChar] = r.code5.split("/");
+    const codeFormatted = r.code5;
     const defaultTypeName = TYPE_ALIAS[centerChar] || "不明";
 
-    const clarityPercent = Math.round(
-      ((r.clarity.center.ratio +
-        r.clarity.base.ratio +
-        r.clarity.self.ratio +
-        r.clarity.emotion.ratio +
-        r.clarity.action.ratio) / 5) * 100
-    );
+    const result = buildResult(r.code5, r.clarityPercent);
 
-const dict = buildResult(r.code5, r.clarity);
-const strengths = Array.isArray(dict.strengths) ? dict.strengths : [];
-const cautions = Array.isArray(dict.cautions) ? dict.cautions : [];
+    const typeName = result.typeName || defaultTypeName;
+    const oneLine = result.oneLine || "";
+    const overview = result.overview || "";
+    const strengths = Array.isArray(result.strengths) ? result.strengths : [];
+    const cautions = Array.isArray(result.cautions) ? result.cautions : [];
+    const drift = result.drift || "";
+    const loveHint = result.loveHint || "";
+    const workHint = result.workHint || "";
+    const friendshipHint = result.friendshipHint || "";
+    const conclusion = result.conclusion || "";
 
-    const typeName = dict.type || defaultTypeName;
-
-  const body = `
+    const body = `
   <div class="result-shell">
 
     <div class="result-hero">
       <div class="result-hero-sub">診断結果</div>
       <div class="result-hero-code">${escapeHtml(codeFormatted)}</div>
-  <div class="result-hero-meta">${escapeHtml(dict.typeName || defaultTypeName)} | 明確度 ${clarityPercent}%</div>
+      <div class="result-hero-meta">${escapeHtml(typeName)} | 明確度 ${r.clarityPercent}%</div>
+    </div>
 
     <div class="result-card">
       <div class="result-card-title">あなたを一言で</div>
-      <div class="result-card-text">${escapeHtml(dict.oneLine)}</div>
+      <div class="result-card-text">${escapeHtml(oneLine)}</div>
     </div>
 
     <div class="result-card">
       <div class="result-card-title">総評</div>
-      <div class="result-card-text">${escapeHtml(dict.overview)}</div>
+      <div class="result-card-text">${escapeHtml(overview)}</div>
     </div>
 
     <div class="result-card">
@@ -498,7 +504,7 @@ const cautions = Array.isArray(dict.cautions) ? dict.cautions : [];
     </div>
 
     <div class="result-card">
-      <div class="result-card-title">伸びしろ</div>
+      <div class="result-card-title">弱み</div>
       <ul class="result-list-clean">
         ${cautions.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
       </ul>
@@ -506,33 +512,36 @@ const cautions = Array.isArray(dict.cautions) ? dict.cautions : [];
 
     <div class="result-card">
       <div class="result-card-title">ズレ</div>
-      <div class="result-card-text">${escapeHtml(dict.drift)}</div>
+      <div class="result-card-text">${escapeHtml(drift)}</div>
     </div>
 
     <div class="result-card">
       <div class="result-card-title">恋愛の傾向</div>
-      <div class="result-card-text">${escapeHtml(dict.loveHint)}</div>
+      <div class="result-card-text">${escapeHtml(loveHint)}</div>
     </div>
 
     <div class="result-card">
       <div class="result-card-title">仕事での傾向</div>
-      <div class="result-card-text">${escapeHtml(dict.workHint)}</div>
+      <div class="result-card-text">${escapeHtml(workHint)}</div>
     </div>
 
     <div class="result-card">
       <div class="result-card-title">友情での傾向</div>
-      <div class="result-card-text">${escapeHtml(dict.friendshipHint)}</div>
+      <div class="result-card-text">${escapeHtml(friendshipHint)}</div>
     </div>
 
     <div class="result-card">
       <div class="result-card-title">最後に</div>
-      <div class="result-card-text">${escapeHtml(dict.conclusion)}</div>
+      <div class="result-card-text">${escapeHtml(conclusion)}</div>
 
       <div class="result-btns">
         <button type="button" class="btn" onclick="saveCurrentResult()">この結果を保存</button>
         <a class="btn ghost" href="/history.html">過去の結果</a>
         <a class="btn ghost" href="/">トップへ</a>
         <a class="btn" href="/q/1?ans=">もう一度やる</a>
+<a class="btn" href="/deep-result?ans=${encodeURIComponent(ansToStr(ansArr))}">
+  AIとともにもっと深掘りする
+</a>
       </div>
     </div>
 
@@ -547,8 +556,8 @@ const cautions = Array.isArray(dict.cautions) ? dict.cautions : [];
           code: ${JSON.stringify(r.code5)},
           codeFormatted: ${JSON.stringify(codeFormatted)},
           typeName: ${JSON.stringify(typeName)},
-          clarity: ${JSON.stringify(clarityPercent)},
-         summary: ${JSON.stringify(dict.overview)},
+          clarity: ${JSON.stringify(r.clarityPercent)},
+          summary: ${JSON.stringify(overview)},
           createdAt: new Date().toISOString()
         };
 
@@ -593,7 +602,123 @@ ${escapeHtml(err?.stack || "no stack")}
     `);
   }
 });
+app.get("/deep-result", async (req, res) => {
+  try {
+    const ansArr = parseAns(req.query.ans);
 
+    const firstMissing = questions.findIndex((_, i) => !isAnsweredIndex(ansArr[i]));
+    if (firstMissing !== -1) {
+      const backTo = firstMissing + 1;
+      return res.redirect(`/q/${backTo}?ans=${encodeURIComponent(ansToStr(ansArr))}`);
+    }
+
+    const r = computeResult(ansArr);
+    const [center, base] = r.code5.split("/");
+
+    const typeName = TYPE_ALIAS[center] || "不明";
+
+    const aiResult = await generateResultText(
+      r.code5,
+      typeName,
+      r.clarityPercent
+    );
+
+    const body = `
+  <div class="result-shell">
+
+    <div class="result-hero">
+      <div class="result-hero-sub">AI深掘り結果</div>
+      <div class="result-hero-code">${escapeHtml(r.code5)}</div>
+      <div class="result-hero-meta">${escapeHtml(typeName)} | 明確度 ${r.clarityPercent}%</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">一撃要約</div>
+      <div class="result-card-text">${escapeHtml(aiResult.oneLine)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">あなたの5コードの特徴</div>
+      <div class="result-card-text">${escapeHtml(aiResult.codeDescription)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">総評</div>
+      <div class="result-card-text">${escapeHtml(aiResult.summary)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">出やすい言動</div>
+      <ul class="result-list-clean">
+        ${aiResult.behaviors.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
+      </ul>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">強み</div>
+      <ul class="result-list-clean">
+        ${aiResult.strengths.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
+      </ul>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">弱み</div>
+      <ul class="result-list-clean">
+        ${aiResult.weaknesses.map(v => `<li>${escapeHtml(v)}</li>`).join("")}
+      </ul>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">ズレ</div>
+      <div class="result-card-text">${escapeHtml(aiResult.drift)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">恋愛の傾向</div>
+      <div class="result-card-text">${escapeHtml(aiResult.loveHint)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">仕事での傾向</div>
+      <div class="result-card-text">${escapeHtml(aiResult.workHint)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">友情での傾向</div>
+      <div class="result-card-text">${escapeHtml(aiResult.friendshipHint)}</div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-title">結論</div>
+      <div class="result-card-text">${escapeHtml(aiResult.conclusion)}</div>
+
+      <div class="result-btns">
+        <a class="btn ghost" href="/result?ans=${encodeURIComponent(ansToStr(ansArr))}">無料版に戻る</a>
+        <a class="btn ghost" href="/">トップへ</a>
+      </div>
+
+    </div>
+
+  </div>
+`;
+
+    res.send(renderLayout("AI深掘り結果", body));
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).send(`
+      <pre style="white-space:pre-wrap;font-family:monospace;padding:16px;">
+AI深掘り生成でエラーが出た
+
+message:
+${escapeHtml(err?.message || "no message")}
+
+stack:
+${escapeHtml(err?.stack || "no stack")}
+      </pre>
+    `);
+  }
+});
 app.listen(PORT, () => {
   console.log("Server running on http://localhost:" + PORT);
 });
